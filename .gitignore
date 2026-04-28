@@ -118,3 +118,6 @@ pnpm-publish-summary.json
 
 # Personal Claude files
 .claude/local/
+
+# CPU Profiler output
+*.cpuprofile
