@@ -16,9 +16,11 @@ import {
   useTmpDir,
 } from "@nomicfoundation/hardhat-test-utils";
 import {
+  ensureDir,
   getAllFilesMatching,
   readUtf8File,
   remove,
+  writeJsonFile,
 } from "@nomicfoundation/hardhat-utils/fs";
 import chalk from "chalk";
 
@@ -141,10 +143,7 @@ describe("CoverageManagerImplementation", () => {
     const allData = coverageManager.data;
 
     for (const item of [...data1, ...data2]) {
-      assert.ok(
-        allData.includes(item),
-        `The loaded data should include ${item}`,
-      );
+      assert.ok(allData.has(item), `The loaded data should include ${item}`);
     }
   });
 
@@ -182,11 +181,46 @@ describe("CoverageManagerImplementation", () => {
     const allData = coverageManager.data;
 
     for (const item of [...data1]) {
-      assert.ok(
-        allData.includes(item),
-        `The loaded data should include ${item}`,
-      );
+      assert.ok(allData.has(item), `The loaded data should include ${item}`);
     }
+  });
+
+  it("should aggregate repeated tags as counts", async () => {
+    await coverageManager.addData(["a", "b", "a", "a", "b"]);
+    assert.equal(coverageManager.data.get("a"), 3);
+    assert.equal(coverageManager.data.get("b"), 2);
+    assert.equal(coverageManager.data.size, 2);
+  });
+
+  it("should sum counts across saved shards on load", async () => {
+    const cm1 = new CoverageManagerImplementation(process.cwd());
+    const cm2 = new CoverageManagerImplementation(process.cwd());
+
+    await cm1.addData(["a", "a", "b"]);
+    await cm1.saveData(id);
+
+    await cm2.addData(["a", "c"]);
+    await cm2.saveData(id);
+
+    await coverageManager.loadData(id);
+    assert.equal(coverageManager.data.get("a"), 3);
+    assert.equal(coverageManager.data.get("b"), 1);
+    assert.equal(coverageManager.data.get("c"), 1);
+  });
+
+  it("should load legacy array-format save files as counts of one", async () => {
+    const dataPath = path.join(process.cwd(), "data", id);
+    await ensureDir(dataPath);
+    await writeJsonFile(path.join(dataPath, "legacy.json"), [
+      "a",
+      "a",
+      "b",
+      "a",
+    ]);
+
+    await coverageManager.loadData(id);
+    assert.equal(coverageManager.data.get("a"), 3);
+    assert.equal(coverageManager.data.get("b"), 1);
   });
 
   it("should store all the metadata", async () => {
@@ -236,13 +270,13 @@ describe("CoverageManagerImplementation", () => {
 
     let allData = coverageManager.data;
 
-    assert.ok(allData.length !== 0, "The data should be saved to memory");
+    assert.ok(allData.size !== 0, "The data should be saved to memory");
 
     await coverageManager.clearData(id);
 
     allData = coverageManager.data;
 
-    assert.ok(allData.length === 0, "The data should be cleared from memory");
+    assert.ok(allData.size === 0, "The data should be cleared from memory");
   });
 
   it("should clear the data from disk", async () => {
