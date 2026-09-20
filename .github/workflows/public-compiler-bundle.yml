@@ -1,0 +1,53 @@
+name: Public compiler bundle
+on:
+  push:
+    branches: [codex/public-compiler-bundle-20260920]
+    paths: [.github/workflows/public-compiler-bundle.yml]
+permissions: {}
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Obtain only public distributions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public-tools/lean-a public-tools/lean-b public-tools/lean-c public-tools/native
+          curl --fail --location --retry 2 https://github.com/leanprover/lean4/releases/download/v4.29.1/lean-4.29.1-linux.tar.zst -o lean.tar.zst
+          echo 'bf062d29556d655685fb287563c249ad6a8fde34352c18b5e32568a595c1aec1  lean.tar.zst' | sha256sum --check
+          split -b 256M -d -a 1 lean.tar.zst lean.part.
+          mv lean.part.0 public-tools/lean-a/
+          mv lean.part.1 public-tools/lean-b/
+          if test -f lean.part.2; then mv lean.part.2 public-tools/lean-c/; else echo no-third-part > public-tools/lean-c/README.txt; fi
+          curl --fail --location --retry 2 https://github.com/argotorg/solidity/releases/download/v0.8.37/solc-static-linux -o public-tools/native/solc
+          curl --fail --location --retry 2 https://github.com/foundry-rs/foundry/releases/download/v1.8.3/foundry_v1.8.3_linux_amd64.tar.gz -o public-tools/native/foundry.tar.gz
+          chmod +x public-tools/native/solc
+          public-tools/native/solc --version > public-tools/native/solc-version.txt
+          sha256sum lean.tar.zst > public-tools/native/lean.sha256
+          (cd public-tools/native && sha256sum solc foundry.tar.gz > native.sha256)
+          # No repository checkout, private source, credentials or account data.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-lean-a
+          path: public-tools/lean-a/
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-lean-b
+          path: public-tools/lean-b/
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-lean-c
+          path: public-tools/lean-c/
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-native-tools
+          path: public-tools/native/
+          compression-level: 0
+          retention-days: 1
